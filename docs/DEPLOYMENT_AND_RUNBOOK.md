@@ -1,22 +1,70 @@
 # AegisAI — Deployment & Incident Runbook
 
-## 1. Production Deployment (7-Service Topology)
-1. Start infrastructure (`postgres`, `redis`, `temporal`):
-   `docker compose up -d`
-2. Apply migrations (`001`–`003`) as `aegis_migrator`.
-3. Launch decoupled planes (`gateway:8090`, `control:8091`, `worker`, `web:3000`):
-   `docker compose -f docker-compose.prod.yml up -d --build`
-4. Verify readiness:
-   - `GET http://localhost:8090/readyz` -> `{"plane":"data","status":"ready"}`
-   - `GET http://localhost:8091/healthz` -> `{"plane":"control","status":"ok"}`
-   - `GET http://localhost:8090/metrics` -> Prometheus counters
+Tài liệu vận hành dành cho **DevOps / SRE** khi triển khai AegisAI lên môi trường staging/production và xử lý sự cố thực tế.
 
-## 2. Key Environment Variables
-- `APP_DATABASE_URL` (least-privilege `aegis_app`, never `aegis_migrator` in runtime services)
-- `AEGIS_JWT_SECRET` (rotate via secret manager in production; never keep dev default)
-- `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OLLAMA_BASE_URL`
+---
 
-## 3. Incident Runbooks
-- **Compromised Department / Leak:** Call `POST /api/departments/{dept}/kill-switch` (revokes all keys in `dept` and broadcasts `aegis:invalidate` via Redis Pub/Sub).
-- **Redis Outage (`X-Aegis-RateLimit-Mode: degraded-local`):** Gateway automatically switches to per-node local token buckets (`aegis_gateway_ratelimit_degraded_total` increments). Restore Redis; normal distributed enforcement resumes automatically.
-- **Forensic Unmask:** Compliance Auditor calls `POST /api/audit/{id}/unmask` with `reason >= 10 chars`; action is permanently recorded as `BREAK_GLASS_UNMASK` in WORM `audit_logs`.
+## 1. Kiến trúc Container Production (`docker-compose.prod.yml`)
+
+| Service | Container | Port | Vai trò |
+| :--- | :--- | :--- | :--- |
+| `postgres` | `aegis-postgres` | `5436` | ParadeDB (PostgreSQL + pgvector + BM25) lưu policies, keys, documents, WORM `audit_logs` |
+| `redis` | `aegis-redis` | `6380` | Sliding-window rate limit, response cache, Pub/Sub (`aegis:invalidate`, `aegis:alerts`) |
+| `temporal` | `aegis-temporal` | `7234` / `8234` | Durable workflow engine cho HITL Tool Firewall |
+| `gateway` | `aegis-gateway` | `8090` | Data Plane LLM Proxy & DLP |
+| `control` | `aegis-control` | `8091` | Control Plane RBAC & Workspace API |
+| `worker` | `aegis-worker` | — | Temporal Worker & Webhook Dispatcher |
+| `web` | `aegis-web` | `3000` | Nginx + React SPA Reverse Proxy |
+
+---
+
+## 2. Triển khai từng bước (Step-by-Step)
+
+### Bước 1: Chuẩn bị biến môi trường
+Copy `.env.example` và điền các giá trị bảo mật production:
+- `APP_DATABASE_URL`: Kết nối bằng user ít quyền `aegis_app` (tuyệt đối **không** dùng `aegis_migrator` hay `postgres` cho runtime).
+- `AEGIS_JWT_SECRET`: Chuỗi ngẫu nhiên >= 32 bytes (dùng để ký JWT cho 4 vai trò Admin).
+- `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`: Chỉ nạp key của các provider bạn muốn kích hoạt.
+- `OLLAMA_BASE_URL`: Trỏ tới Ollama nội bộ (ví dụ `http://host.docker.internal:11434/v1`) nếu chạy mô hình on-premise ZDR.
+
+### Bước 2: Chạy Migration & Khởi động Stack
+```bash
+docker compose up -d
+# Chạy migrations 001 -> 002 -> 003 bằng role aegis_migrator (chỉ chạy 1 lần khi nâng cấp schema)
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+### Bước 3: Kiểm tra Health & Readiness
+```bash
+curl -f http://localhost:8090/readyz   # Kiểm tra kết nối Postgres + Redis của Data Plane
+curl -f http://localhost:8091/healthz  # Kiểm tra Control Plane
+curl -f http://localhost:8090/metrics  # Kiểm tra Prometheus metrics
+```
+
+---
+
+## 3. Incident Runbooks (Quy trình xử lý sự cố)
+
+### Sự cố 1: Nghi ngờ lộ API Key hàng loạt trong một phòng ban
+1. Đăng nhập Control Plane với quyền `secops_manager` hoặc `super_admin`.
+2. Gọi **Department Kill-Switch**:
+   ```bash
+   curl -X POST http://localhost:8091/api/departments/sales/kill-switch \
+     -H "Authorization: Bearer <ADMIN_JWT>"
+   ```
+3. **Hệ quả tức thì:** Toàn bộ key thuộc phòng `sales` bị `revoked = true` trong DB và tín hiệu `aegis:invalidate` xóa L1 Cache trên mọi node Gateway ngay lập tức.
+
+### Sự cố 2: Redis bị gián đoạn hoặc quá tải
+- **Dấu hiệu:** Response từ Gateway xuất hiện header `X-Aegis-RateLimit-Mode: degraded-local` và metric `aegis_gateway_ratelimit_degraded_total` tăng.
+- **Hành vi hệ thống:** Gateway **không** sập; nó tự chuyển sang token bucket cục bộ trên từng node để vừa duy trì dịch vụ, vừa chặn flood.
+- **Khắc phục:** Kiểm tra container `aegis-redis`, giải phóng RAM hoặc restart Redis. Ngay khi Redis `PONG` trở lại, Gateway tự động quay về chế độ phân tán mà không cần restart.
+
+### Sự cố 3: Điều tra sự cố bảo mật cần xem lại snippet đã che
+1. Chỉ tài khoản `auditor` hoặc `super_admin` mới được gọi Break-Glass Unmask:
+   ```bash
+   curl -X POST http://localhost:8091/api/audit/42/unmask \
+     -H "Authorization: Bearer <AUDITOR_JWT>" \
+     -H "Content-Type: application/json" \
+     -d '{"reason":"INC-2026-09 investigating potential credential leak"}'
+   ```
+2. Lý do bắt buộc >= 10 ký tự; hệ thống trả về `masked_snippet` đồng thời ghi thêm 1 dòng `BREAK_GLASS_UNMASK` vào WORM `audit_logs`.

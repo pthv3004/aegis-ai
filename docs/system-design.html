@@ -2,43 +2,74 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>AegisAI — System Design &amp; Architecture</title>
+  <title>AegisAI — Enterprise System Design &amp; Architecture</title>
   <style>
-    body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #070b14; color: #e2e8f0; padding: 32px; line-height: 1.6; }
-    .wrap { max-width: 1080px; margin: 0 auto; }
-    h1, h2 { color: #fff; }
-    h2 { color: #38bdf8; margin-top: 28px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
-    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 16px; }
-    code { background: #1e293b; padding: 2px 6px; border-radius: 5px; font-size: 13px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th, td { border-bottom: 1px solid #1e293b; padding: 10px; text-align: left; font-size: 14px; }
-    th { color: #94a3b8; }
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #070b14; color: #e2e8f0; padding: 36px 24px; line-height: 1.65; }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    h1 { color: #fff; font-size: 28px; margin-bottom: 6px; }
+    h2 { color: #38bdf8; margin-top: 34px; border-bottom: 1px solid #1e293b; padding-bottom: 6px; }
+    h3 { color: #f8fafc; margin-top: 0; font-size: 16px; }
+    .sub { color: #94a3b8; margin-top: 0; margin-bottom: 24px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 16px 0; }
+    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 18px; }
+    code { background: #1e293b; padding: 2px 6px; border-radius: 5px; font-size: 13px; color: #7dd3fc; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; background: #0f172a; border-radius: 10px; overflow: hidden; }
+    th, td { border-bottom: 1px solid #1e293b; padding: 12px 14px; text-align: left; font-size: 14px; vertical-align: top; }
+    th { color: #94a3b8; background: #111c33; }
+    a { color: #38bdf8; }
+    .callout { background: #0c192c; border-left: 4px solid #38bdf8; padding: 14px 18px; border-radius: 8px; margin: 18px 0; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <h1>AegisAI — Enterprise Zero-Trust AI Control Plane</h1>
-    <p>AegisAI decouples hot-path LLM traffic from governance and durable workflows across 4 independent planes.</p>
+    <h1>AegisAI — Enterprise System Design &amp; Architecture</h1>
+    <p class="sub">Zero-Trust AI Control Plane decoupling hot-path inference traffic from governance, durable HITL workflows, and compliance auditing.</p>
 
-    <h2>4-Plane Decoupled Topology</h2>
-    <div class="grid">
-      <div class="card"><h3>Data Plane (<code>cmd/gateway :8090</code>)</h3><p>OpenAI-compatible proxy, L1 cache + Redis Pub/Sub invalidation, NFKC/Base64 DLP, SSE 64B holdback, Residency/ZDR Circuit Breaker, <code>/v1/inspect</code>, <code>/readyz</code>, <code>/metrics</code>.</p></div>
-      <div class="card"><h3>Control Plane (<code>cmd/control :8091</code>)</h3><p>4-role JWT RBAC (<code>super_admin</code>, <code>secops_manager</code>, <code>dept_manager</code>, <code>auditor</code>), SoD HITL decisions, Break-Glass unmask, Bulk CSV, Dept Kill-Switch, Chargeback CSV, <code>/workspace/api/*</code>.</p></div>
-      <div class="card"><h3>Worker Plane (<code>cmd/worker</code>)</h3><p>Temporal durable HITL workflow worker + Redis <code>aegis:alerts</code> webhook dispatcher.</p></div>
-      <div class="card"><h3>Presentation Plane (<code>web :3000</code>)</h3><p>React + TypeScript + Vite SPA served by Nginx with reverse-proxy routing to <code>gateway:8090</code> and <code>control:8091</code>.</p></div>
+    <div class="callout">
+      <strong>Core Architectural Principle:</strong> Never mix high-throughput LLM proxy traffic with heavy administrative reports, bulk CSV imports, or long-running human approvals in the same process or failure domain.
     </div>
 
-    <h2>Storage &amp; Isolation Guarantees</h2>
+    <h2>1. Four-Plane Decoupled Topology</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>1. Data Plane (<code>cmd/gateway :8090</code>)</h3>
+        <p>Stateless hot-path proxy handling <code>/v1/chat/completions</code> (JSON + SSE), <code>/v1/inspect</code>, <code>/v1/tools/execute</code>, <code>/readyz</code>, and <code>/metrics</code>. Uses L1 in-memory cache invalidated via Redis Pub/Sub <code>aegis:invalidate</code>.</p>
+      </div>
+      <div class="card">
+        <h3>2. Control Plane (<code>cmd/control :8091</code>)</h3>
+        <p>Governs 4-role JWT RBAC, Separation of Duties HITL decisions, Break-Glass unmasking, Bulk CSV key import, Department Kill-Switch, FinOps Chargeback CSV, RAG RLS Simulator, and <code>/workspace/api/*</code>.</p>
+      </div>
+      <div class="card">
+        <h3>3. Worker Plane (<code>cmd/worker</code>)</h3>
+        <p>Executes durable Temporal workflows (<code>ToolApprovalWorkflow</code> with 72h timeout) and subscribes to Redis <code>aegis:alerts</code> to fan out webhook notifications.</p>
+      </div>
+      <div class="card">
+        <h3>4. Presentation Plane (<code>web :3000</code>)</h3>
+        <p>React + TypeScript + Vite SPA served by Nginx, routing <code>/v1/*</code> (with SSE buffering disabled) to Gateway and <code>/api/*</code> + <code>/workspace/api/*</code> to Control Plane.</p>
+      </div>
+    </div>
+
+    <h2>2. Request Lifecycle &amp; Defense-in-Depth Stages</h2>
     <table>
-      <thead><tr><th>Component</th><th>Mechanism</th><th>Invariant</th></tr></thead>
+      <thead><tr><th>Stage</th><th>Component</th><th>Failure / Attack Prevented</th></tr></thead>
       <tbody>
-        <tr><td>RAG Multi-Tenancy</td><td>PostgreSQL <code>FORCE ROW LEVEL SECURITY</code> + <code>aegis_app</code> non-superuser</td><td>Zero cross-tenant or cross-clearance leakage even on SQL bug</td></tr>
-        <tr><td>Vector + Keyword Search</td><td>ParadeDB BM25 + pgvector HNSW <code>strict_order</code> + RRF</td><td>No sparse-result recall collapse under selective RLS filters</td></tr>
-        <tr><td>Audit Integrity</td><td>WORM <code>REVOKE UPDATE, DELETE</code> + HMAC-SHA256 hash chain</td><td>Tamper-evident log chain with zero-downtime keyring rotation</td></tr>
-        <tr><td>Rate Limiting</td><td>Redis Lua sliding window + local token-bucket fallback</td><td>Fail-safe availability with <code>X-Aegis-RateLimit-Mode: degraded-local</code></td></tr>
+        <tr><td>1. Auth &amp; Quota</td><td>SHA-256 Virtual Key + Redis Lua / Local Token Bucket</td><td>Raw vendor key exposure; runaway agent spend; Redis partition outage (falls back to <code>degraded-local</code>)</td></tr>
+        <tr><td>2. Input DLP</td><td>NFKC + Base64/URL decode + Luhn + Regex</td><td>Unicode homoglyph &amp; Base64 secret smuggling before prompt leaves VPC</td></tr>
+        <tr><td>3. RAG Retrieval</td><td>ParadeDB BM25 + HNSW <code>strict_order</code> + <code>FORCE RLS</code></td><td>Cross-tenant / cross-clearance data leaks; sparse recall collapse; poisoned KB chunks</td></tr>
+        <tr><td>4. Provider Routing</td><td>Residency/ZDR filter + per-provider Circuit Breaker</td><td>Accidental failover of EU/ZDR traffic to non-compliant regions</td></tr>
+        <tr><td>5. Output Guard</td><td>64-byte SSE Holdback (<code>StreamInspector</code>)</td><td>Secrets split across SSE chunks leaking to client before detection</td></tr>
+        <tr><td>6. Immutable Audit</td><td>WORM <code>audit_logs</code> + HMAC Keyring + SEC-07</td><td>DBA/attacker log tampering; accidental retention of clean employee prompts</td></tr>
       </tbody>
     </table>
+
+    <h2>3. Interactive Dataflow Diagrams</h2>
+    <p>All 4 core flows are modeled and validated (9/9 Archify checks) in <a href="./dataflow.html">docs/dataflow.html</a>:</p>
+    <ul>
+      <li><strong>Flow 1:</strong> AI Gateway, DLP &amp; SSE Holdback (<code>flow-gateway-dlp.svg</code>)</li>
+      <li><strong>Flow 2:</strong> Permission-Aware Neural RAG &amp; Injection Guard (<code>flow-permission-rag.svg</code>)</li>
+      <li><strong>Flow 3:</strong> Tool Firewall &amp; Temporal Durable HITL (<code>flow-tool-hitl.svg</code>)</li>
+      <li><strong>Flow 4:</strong> WORM Audit Chain, SEC-07 Privacy &amp; Break-Glass (<code>flow-audit-privacy.svg</code>)</li>
+    </ul>
   </div>
 </body>
 </html>
