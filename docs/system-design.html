@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>AegisAI — System Design &amp; Architecture</title>
+  <style>
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #070b14; color: #e2e8f0; padding: 32px; line-height: 1.6; }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    h1, h2 { color: #fff; }
+    h2 { color: #38bdf8; margin-top: 28px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 16px; }
+    code { background: #1e293b; padding: 2px 6px; border-radius: 5px; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border-bottom: 1px solid #1e293b; padding: 10px; text-align: left; font-size: 14px; }
+    th { color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>AegisAI — Enterprise Zero-Trust AI Control Plane</h1>
+    <p>AegisAI decouples hot-path LLM traffic from governance and durable workflows across 4 independent planes.</p>
+
+    <h2>4-Plane Decoupled Topology</h2>
+    <div class="grid">
+      <div class="card"><h3>Data Plane (<code>cmd/gateway :8090</code>)</h3><p>OpenAI-compatible proxy, L1 cache + Redis Pub/Sub invalidation, NFKC/Base64 DLP, SSE 64B holdback, Residency/ZDR Circuit Breaker, <code>/v1/inspect</code>, <code>/readyz</code>, <code>/metrics</code>.</p></div>
+      <div class="card"><h3>Control Plane (<code>cmd/control :8091</code>)</h3><p>4-role JWT RBAC (<code>super_admin</code>, <code>secops_manager</code>, <code>dept_manager</code>, <code>auditor</code>), SoD HITL decisions, Break-Glass unmask, Bulk CSV, Dept Kill-Switch, Chargeback CSV, <code>/workspace/api/*</code>.</p></div>
+      <div class="card"><h3>Worker Plane (<code>cmd/worker</code>)</h3><p>Temporal durable HITL workflow worker + Redis <code>aegis:alerts</code> webhook dispatcher.</p></div>
+      <div class="card"><h3>Presentation Plane (<code>web :3000</code>)</h3><p>React + TypeScript + Vite SPA served by Nginx with reverse-proxy routing to <code>gateway:8090</code> and <code>control:8091</code>.</p></div>
+    </div>
+
+    <h2>Storage &amp; Isolation Guarantees</h2>
+    <table>
+      <thead><tr><th>Component</th><th>Mechanism</th><th>Invariant</th></tr></thead>
+      <tbody>
+        <tr><td>RAG Multi-Tenancy</td><td>PostgreSQL <code>FORCE ROW LEVEL SECURITY</code> + <code>aegis_app</code> non-superuser</td><td>Zero cross-tenant or cross-clearance leakage even on SQL bug</td></tr>
+        <tr><td>Vector + Keyword Search</td><td>ParadeDB BM25 + pgvector HNSW <code>strict_order</code> + RRF</td><td>No sparse-result recall collapse under selective RLS filters</td></tr>
+        <tr><td>Audit Integrity</td><td>WORM <code>REVOKE UPDATE, DELETE</code> + HMAC-SHA256 hash chain</td><td>Tamper-evident log chain with zero-downtime keyring rotation</td></tr>
+        <tr><td>Rate Limiting</td><td>Redis Lua sliding window + local token-bucket fallback</td><td>Fail-safe availability with <code>X-Aegis-RateLimit-Mode: degraded-local</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

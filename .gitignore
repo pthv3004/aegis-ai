@@ -1,0 +1,7 @@
+.env
+vendor/
+bin/
+*.log
+.archify/
+web/node_modules/
+web/dist/

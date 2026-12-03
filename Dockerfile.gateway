@@ -1,0 +1,14 @@
+FROM golang:1.23-alpine AS builder
+WORKDIR /app
+COPY go.mod go.sum ./
+COPY vendor ./vendor
+COPY cmd ./cmd
+COPY internal ./internal
+RUN CGO_ENABLED=0 go build -mod=vendor -o /bin/gateway ./cmd/gateway
+
+FROM alpine:3.20
+RUN apk add --no-cache ca-certificates wget && adduser -D -H aegis
+USER aegis
+COPY --from=builder /bin/gateway /usr/local/bin/gateway
+EXPOSE 8090
+ENTRYPOINT ["/usr/local/bin/gateway"]

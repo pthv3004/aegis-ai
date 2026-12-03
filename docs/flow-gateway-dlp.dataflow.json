@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "AegisAI Flow 1: AI Gateway, DLP & Streaming Holdback",
+    "output": "docs/flow-gateway-dlp.html",
+    "viewBox": [1080, 520],
+    "animation": "trace",
+    "quality_profile": "showcase"
+  },
+  "stages": [
+    { "label": "Clients" },
+    { "label": "Auth & Quota" },
+    { "label": "DLP Guard" },
+    { "label": "Residency Router" },
+    { "label": "LLM & Stream" }
+  ],
+  "nodes": [
+    { "id": "client", "type": "frontend", "label": "App / IDE", "sublabel": "OpenAI SDK", "stage": 0, "row": 1, "tag": "Bearer agw_" },
+    { "id": "auth", "type": "security", "label": "Key + L1 Cache", "sublabel": "RPM & Budget", "stage": 1, "row": 0, "tag": "Redis + Local" },
+    { "id": "dlp_in", "type": "security", "label": "Input DLP", "sublabel": "NFKC + Base64", "stage": 2, "row": 1, "tag": "BLOCK / REDACT" },
+    { "id": "router", "type": "cloud", "label": "ZDR Router", "sublabel": "Circuit Breaker", "stage": 3, "row": 1, "tag": "US / EU / LOCAL" },
+    { "id": "llm", "type": "backend", "label": "LLM Providers", "sublabel": "OpenAI/Anth/Ollama", "stage": 4, "row": 0, "tag": "SSE / JSON" },
+    { "id": "holdback", "type": "security", "label": "SSE Holdback", "sublabel": "64B Stream Guard", "stage": 4, "row": 2, "tag": "[TERMINATED_DLP]" },
+    { "id": "worm", "type": "database", "label": "WORM Audit", "sublabel": "HMAC Hash Chain", "stage": 2, "row": 2, "tag": "Zero-Content" }
+  ],
+  "flows": [
+    { "id": "f1", "from": "client", "to": "auth", "label": "POST /v1/chat", "classification": "TLS", "variant": "emphasis", "fromSide": "top", "toSide": "left" },
+    { "id": "f2", "from": "auth", "to": "dlp_in", "label": "allowed quota", "classification": "verified key", "variant": "emphasis", "fromSide": "right", "toSide": "top" },
+    { "id": "f3", "from": "dlp_in", "to": "router", "label": "sanitized prompt", "classification": "clean/redacted", "variant": "security", "route": "straight" },
+    { "id": "f4", "from": "dlp_in", "to": "worm", "label": "audit decision", "classification": "HMAC chained", "variant": "dashed", "fromSide": "bottom", "toSide": "top" },
+    { "id": "f5", "from": "router", "to": "llm", "label": "residency match", "classification": "ZDR enforced", "variant": "emphasis", "fromSide": "right", "toSide": "left" },
+    { "id": "f6", "from": "llm", "to": "holdback", "label": "SSE token chunks", "classification": "64B window", "variant": "security", "fromSide": "bottom", "toSide": "top" }
+  ]
+}

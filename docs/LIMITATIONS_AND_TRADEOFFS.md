@@ -1,0 +1,7 @@
+# AegisAI — Limitations, Trade-offs & Non-Goals
+
+1. **Regex/Canonicalization DLP vs. ML NER:** Input/output DLP uses NFKC normalization, Base64/URL decoding, Luhn checks, and regex rules. It guarantees sub-millisecond deterministic latency and zero external model dependency, at the trade-off of lower recall on unstructured natural-language PII (e.g., free-form names/addresses) compared to heavy transformer NER models.
+2. **SSE 64-Byte Holdback Latency:** Output stream scanning buffers the trailing 64 bytes of each SSE stream to catch secrets split across chunks (`sk-pro` + `j-...`). This adds ~1–2 tokens of tail latency and assumes secret prefixes/tokens fit within the 64-byte sliding window.
+3. **Degraded Rate-Limit Accuracy:** During a Redis partition, per-node local token buckets preserve availability instead of failing closed, meaning a caller distributed across $N$ Gateway replicas can temporarily consume up to $N \times \text{RPM}$ until Redis recovers.
+4. **Offline Embedding Fallback:** `rag.Service` defaults to `LocalHashEmbedder` (384-dim feature hashing) when no external `HTTPEmbedder` (OpenAI/Ollama) is configured; production semantic recall requires wiring `SetEmbedder(rag.NewHTTPEmbedder(...))`.
+5. **Non-Goals:** AegisAI is not an LLM training/fine-tuning platform, a host-level EDR agent, or a replacement for enterprise IdP (Okta/Entra SSO is expected to sit upstream or issue JWTs in multi-IdP setups).

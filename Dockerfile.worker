@@ -1,0 +1,13 @@
+FROM golang:1.23-alpine AS builder
+WORKDIR /app
+COPY go.mod go.sum ./
+COPY vendor ./vendor
+COPY cmd ./cmd
+COPY internal ./internal
+RUN CGO_ENABLED=0 go build -mod=vendor -o /bin/worker ./cmd/worker
+
+FROM alpine:3.20
+RUN apk add --no-cache ca-certificates && adduser -D -H aegis
+USER aegis
+COPY --from=builder /bin/worker /usr/local/bin/worker
+ENTRYPOINT ["/usr/local/bin/worker"]

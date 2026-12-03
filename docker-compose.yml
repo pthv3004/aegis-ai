@@ -1,0 +1,65 @@
+services:
+  postgres:
+    image: paradedb/paradedb:latest
+    container_name: aegis-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: dev_aegis_postgres
+      POSTGRES_DB: aegis_ai
+    ports:
+      - "5436:5432"
+    volumes:
+      - aegis_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d aegis_ai"]
+      interval: 3s
+      timeout: 5s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    container_name: aegis-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6380:6379"
+    volumes:
+      - aegis_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  temporal:
+    image: temporalio/temporal:latest
+    container_name: aegis-temporal
+    user: "0:0"
+    restart: unless-stopped
+    command:
+      - server
+      - start-dev
+      - --ip
+      - "0.0.0.0"
+      - --port
+      - "7233"
+      - --ui-port
+      - "8233"
+      - --db-filename
+      - /data/temporal.db
+    ports:
+      - "7234:7233"
+      - "8234:8233"
+    volumes:
+      - aegis_temporal_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "temporal operator cluster health --address 127.0.0.1:7233 || exit 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  aegis_pgdata:
+  aegis_redisdata:
+  aegis_temporal_data:

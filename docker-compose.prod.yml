@@ -1,0 +1,68 @@
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.gateway
+    container_name: aegis-gateway
+    restart: unless-stopped
+    environment:
+      APP_DATABASE_URL: postgres://aegis_app:dev_app_pw@aegis-postgres:5432/aegis_ai?sslmode=disable
+      REDIS_ADDR: aegis-redis:6379
+      GATEWAY_ADDR: ":8090"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+    ports:
+      - "8090:8090"
+    networks:
+      - aegis-ai_default
+
+  control:
+    build:
+      context: .
+      dockerfile: Dockerfile.control
+    container_name: aegis-control
+    restart: unless-stopped
+    environment:
+      APP_DATABASE_URL: postgres://aegis_app:dev_app_pw@aegis-postgres:5432/aegis_ai?sslmode=disable
+      REDIS_ADDR: aegis-redis:6379
+      TEMPORAL_ADDRESS: aegis-temporal:7233
+      CONTROL_ADDR: ":8091"
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-aegis-secops-admin-dev}
+      AEGIS_JWT_SECRET: ${AEGIS_JWT_SECRET:-aegis-dev-jwt-secret-change-in-prod}
+    ports:
+      - "8091:8091"
+    networks:
+      - aegis-ai_default
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    container_name: aegis-worker
+    restart: unless-stopped
+    environment:
+      APP_DATABASE_URL: postgres://aegis_app:dev_app_pw@aegis-postgres:5432/aegis_ai?sslmode=disable
+      REDIS_ADDR: aegis-redis:6379
+      TEMPORAL_ADDRESS: aegis-temporal:7233
+    networks:
+      - aegis-ai_default
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: aegis-web
+    restart: unless-stopped
+    depends_on:
+      - gateway
+      - control
+    ports:
+      - "3000:80"
+    networks:
+      - aegis-ai_default
+
+networks:
+  aegis-ai_default:
+    external: true

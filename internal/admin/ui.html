@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisAI — Enterprise Zero-Trust AI Control Plane</title>
+  <style>
+    :root { --bg:#090d16; --panel:#111827; --panel2:#1f2937; --border:#283548; --text:#f3f4f6; --muted:#9ca3af; --accent:#38bdf8; --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+    .wrap { max-width:1240px; margin:0 auto; padding:24px 20px 64px; }
+    header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid var(--border); padding-bottom:16px; margin-bottom:20px; }
+    h1 { margin:0; font-size:1.5rem; }
+    .sub { color:var(--muted); font-size:0.86rem; }
+    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    input, select, button { background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 12px; font-size:0.86rem; }
+    button { cursor:pointer; font-weight:600; }
+    button.primary { background:#0284c7; border-color:#0284c7; }
+    button.ok { background:#059669; border-color:#059669; }
+    button.bad { background:#dc2626; border-color:#dc2626; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:14px; margin-bottom:22px; }
+    .kpi { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px 16px; }
+    .kpi .lbl { font-size:0.74rem; color:var(--muted); text-transform:uppercase; }
+    .kpi .val { font-size:1.5rem; font-weight:700; margin-top:4px; }
+    .panel { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px 20px; margin-bottom:20px; }
+    .panel h2 { margin:0 0 12px; font-size:1.06rem; }
+    table { width:100%; border-collapse:collapse; font-size:0.84rem; }
+    th, td { padding:9px 10px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+    th { color:var(--muted); font-weight:600; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.74rem; font-weight:700; }
+    .b-bad { background:rgba(248,113,113,0.16); color:var(--bad); }
+    .b-warn { background:rgba(251,191,36,0.16); color:var(--warn); }
+    .b-ok { background:rgba(52,211,153,0.16); color:var(--good); }
+    code { background:#070a12; padding:2px 6px; border-radius:4px; font-size:0.8rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>AegisAI Control Plane</h1>
+        <div class="sub">Zero-Trust LLM Proxy · Permission-Aware RAG · Tool Firewall (Temporal HITL) · Tamper-Evident Audit</div>
+      </div>
+      <div class="row">
+        <input id="adminTok" type="password" value="aegis-secops-admin-dev" />
+        <button class="primary" onclick="refreshAll()">Refresh</button>
+        <button onclick="exportAudit()">Export Compliance JSON</button>
+      </div>
+    </header>
+
+    <div class="kpis">
+      <div class="kpi"><div class="lbl">Total Requests</div><div class="val" id="kTotal">-</div></div>
+      <div class="kpi"><div class="lbl">Threats Blocked</div><div class="val" style="color:var(--bad)" id="kBlocked">-</div></div>
+      <div class="kpi"><div class="lbl">PII Redacted</div><div class="val" style="color:var(--warn)" id="kRedacted">-</div></div>
+      <div class="kpi"><div class="lbl">Pending Approvals</div><div class="val" style="color:var(--accent)" id="kPending">-</div></div>
+      <div class="kpi"><div class="lbl">Audit Hash Chain</div><div class="val" id="kChain">-</div></div>
+      <div class="kpi"><div class="lbl">Primary Circuit</div><div class="val" id="kCB">-</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Agent Tool Approval Queue (Temporal 72h Human-in-the-Loop)</h2>
+      <table>
+        <thead><tr><th>Workflow</th><th>Actor</th><th>Tool &amp; Risk</th><th>Masked Args</th><th>Status</th><th>Decision</th></tr></thead>
+        <tbody id="approvalsBody"></tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h2>Tamper-Evident Audit Logs (0% Raw Secrets · Hash-Chained)</h2>
+      <table>
+        <thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Model / Tool</th><th>Citations / Rules</th><th>Masked Snippet</th><th>Entry Hash</th></tr></thead>
+        <tbody id="auditBody"></tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h2>Virtual Keys &amp; Actor Risk Scores</h2>
+      <table>
+        <thead><tr><th>Prefix</th><th>Name</th><th>Dept / Clearance</th><th>Risk Score</th><th>Spent / Budget</th><th>Status</th></tr></thead>
+        <tbody id="keysBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function hdr() { return { 'Authorization': 'Bearer ' + document.getElementById('adminTok').value, 'Content-Type': 'application/json' }; }
+    async function refreshAll() { await Promise.all([loadOverview(), loadApprovals(), loadAudit(), loadKeys()]); }
+    async function loadOverview() {
+      const r = await fetch('/admin/api/overview', { headers: hdr() });
+      if (!r.ok) return;
+      const d = await r.json();
+      document.getElementById('kTotal').textContent = d.total_requests;
+      document.getElementById('kBlocked').textContent = d.blocked_threats;
+      document.getElementById('kRedacted').textContent = d.redacted_pii;
+      document.getElementById('kPending').textContent = d.pending_approvals;
+      document.getElementById('kChain').innerHTML = d.chain_valid ? '<span style="color:var(--good)">VERIFIED</span>' : '<span style="color:var(--bad)">TAMPERED</span>';
+      document.getElementById('kCB').textContent = d.circuit_breaker;
+    }
+    async function loadApprovals() {
+      const r = await fetch('/admin/api/approvals', { headers: hdr() });
+      if (!r.ok) return;
+      const d = await r.json();
+      document.getElementById('approvalsBody').innerHTML = (d.approvals || []).map(a => `
+        <tr>
+          <td><code>${a.workflow_id}</code></td>
+          <td>${a.actor_name}<br><code>${a.actor_key_prefix}</code></td>
+          <td><strong>${a.tool_name}</strong><br><span class="badge b-warn">${a.risk_level}</span></td>
+          <td><code>${JSON.stringify(a.arguments_masked)}</code></td>
+          <td><span class="badge ${a.status==='EXECUTED'?'b-ok':a.status==='PENDING'?'b-warn':'b-bad'}">${a.status}</span></td>
+          <td>${a.status==='PENDING' ? `<button class="ok" onclick="decide('${a.workflow_id}',true)">Approve</button> <button class="bad" onclick="decide('${a.workflow_id}',false)">Reject</button>` : (a.reviewer || '-')}</td>
+        </tr>`).join('');
+    }
+    async function decide(id, approved) {
+      await fetch('/admin/api/approvals/' + id + '/decide', { method:'POST', headers:hdr(), body:JSON.stringify({ approved, reviewer:'secops-manager', note:'UI decision' }) });
+      setTimeout(refreshAll, 500);
+    }
+    async function loadAudit() {
+      const r = await fetch('/admin/api/audit-logs', { headers: hdr() });
+      if (!r.ok) return;
+      const d = await r.json();
+      document.getElementById('auditBody').innerHTML = (d.logs || []).map(l => `
+        <tr>
+          <td>${new Date(l.created_at).toLocaleTimeString()}</td>
+          <td><span class="badge ${l.action.includes('BLOCK')||l.action.includes('DENIED')||l.action.includes('REJECT')?'b-bad':l.action.includes('REDACT')?'b-warn':'b-ok'}">${l.action}</span></td>
+          <td>${l.key_name}<br><code>${l.key_prefix}</code></td>
+          <td>${l.model}</td>
+          <td>${(l.rules_triggered||[]).join(', ')}${(l.citations||[]).length ? '<br>'+l.citations.join('; ') : ''}</td>
+          <td><code>${(l.masked_snippet||'').slice(0,90)}</code></td>
+          <td><code>${(l.entry_hash||'').slice(0,12)}...</code></td>
+        </tr>`).join('');
+    }
+    async function loadKeys() {
+      const r = await fetch('/admin/api/keys', { headers: hdr() });
+      if (!r.ok) return;
+      const d = await r.json();
+      document.getElementById('keysBody').innerHTML = (d.keys || []).map(k => `
+        <tr>
+          <td><code>${k.key_prefix}</code></td>
+          <td>${k.name}</td>
+          <td>${k.department} (C${k.clearance})</td>
+          <td><span class="badge ${k.risk_score>=15?'b-bad':k.risk_score>0?'b-warn':'b-ok'}">${k.risk_score}</span></td>
+          <td>$${k.spent_usd.toFixed(4)} / $${k.monthly_budget_usd.toFixed(2)}</td>
+          <td>${k.revoked ? 'REVOKED' : 'ACTIVE'}</td>
+        </tr>`).join('');
+    }
+    function exportAudit() { window.open('/admin/api/audit-export?X-Admin-Token=' + encodeURIComponent(document.getElementById('adminTok').value)); }
+    refreshAll();
+  </script>
+</body>
+</html>

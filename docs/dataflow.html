@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>AegisAI — Core Enterprise Dataflows</title>
+  <style>
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #070b14; color: #e2e8f0; padding: 32px; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    h1 { color: #fff; margin-bottom: 6px; }
+    p.sub { color: #94a3b8; margin-top: 0; margin-bottom: 28px; }
+    .panel { background: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 20px; margin-bottom: 24px; }
+    .panel h2 { margin-top: 0; color: #38bdf8; font-size: 18px; }
+    .panel p { color: #cbd5e1; font-size: 14px; line-height: 1.5; }
+    img { width: 100%; height: auto; border-radius: 10px; border: 1px solid #1e293b; background: #060a12; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>AegisAI — Core Enterprise Dataflows</h1>
+    <p class="sub">4 Archify-validated end-to-end dataflows covering Data Plane Gateway, Permission-Aware RAG, Temporal HITL Tool Firewall, and WORM Privacy Audit.</p>
+
+    <div class="panel">
+      <h2>1. AI Gateway, DLP &amp; SSE Streaming Holdback</h2>
+      <p>Authenticates virtual keys, enforces Redis + local degraded token-bucket rate limits, scans prompts with NFKC/Base64 evasion detection, routes by Residency/ZDR Circuit Breaker, and applies a 64-byte holdback window on SSE streams.</p>
+      <img src="./flow-gateway-dlp.svg" alt="Gateway and DLP Dataflow" />
+    </div>
+
+    <div class="panel">
+      <h2>2. Permission-Aware Neural RAG &amp; Indirect Injection Guard</h2>
+      <p>Chunks documents along paragraph/sentence boundaries with overlap, generates L2-normalized 384-dim embeddings, enforces PostgreSQL <code>FORCE ROW LEVEL SECURITY</code>, fuses ParadeDB BM25 + HNSW <code>iterative_scan</code> via RRF, and drops poisoned chunks.</p>
+      <img src="./flow-permission-rag.svg" alt="Permission-Aware RAG Dataflow" />
+    </div>
+
+    <div class="panel">
+      <h2>3. Tool Firewall &amp; Temporal Durable HITL</h2>
+      <p>Masks PII in tool arguments, auto-executes <code>READ_LOW</code> tools, pauses <code>HIGH</code>-risk tools in a durable Temporal workflow, and enforces Separation of Duties (<code>reviewer != actor</code>) before execution and webhook fan-out.</p>
+      <img src="./flow-tool-hitl.svg" alt="Tool Firewall and HITL Dataflow" />
+    </div>
+
+    <div class="panel">
+      <h2>4. WORM Audit Chain, SEC-07 Privacy &amp; Break-Glass</h2>
+      <p>Pseudonymizes actors, strips prompt payloads on clean <code>ALLOWED</code>/<code>CACHE_HIT</code> paths (SEC-07), signs tamper-evident HMAC-SHA256 hash chains with rotatable keyrings (<code>k1</code>/<code>k2</code>) into WORM <code>audit_logs</code>, and audits Break-Glass unmasking.</p>
+      <img src="./flow-audit-privacy.svg" alt="WORM Audit and Privacy Dataflow" />
+    </div>
+  </div>
+</body>
+</html>

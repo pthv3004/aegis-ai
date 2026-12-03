@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "AegisAI Flow 2: Permission-Aware Neural RAG & Injection Guard",
+    "output": "docs/flow-permission-rag.html",
+    "viewBox": [1080, 520],
+    "animation": "trace",
+    "quality_profile": "showcase"
+  },
+  "stages": [
+    { "label": "Ingest" },
+    { "label": "Chunk & Embed" },
+    { "label": "RLS Store" },
+    { "label": "Hybrid RRF" },
+    { "label": "Injection Guard" }
+  ],
+  "nodes": [
+    { "id": "docs", "type": "frontend", "label": "Enterprise Docs", "sublabel": "HR / Fin / Eng", "stage": 0, "row": 1, "tag": "Dept + L1-L3" },
+    { "id": "chunker", "type": "backend", "label": "Overlap Chunker", "sublabel": "800c / 120c", "stage": 1, "row": 0, "tag": "Paragraph/Sent" },
+    { "id": "embedder", "type": "cloud", "label": "Neural Embedder", "sublabel": "OpenAI / Ollama", "stage": 1, "row": 2, "tag": "384-dim L2" },
+    { "id": "pg_rls", "type": "database", "label": "ParadeDB + RLS", "sublabel": "FORCE ROW LEVEL", "stage": 2, "row": 1, "tag": "aegis_app" },
+    { "id": "rrf", "type": "backend", "label": "BM25 + HNSW RRF", "sublabel": "iterative_scan", "stage": 3, "row": 1, "tag": "Top-K Fused" },
+    { "id": "guard", "type": "security", "label": "Injection Guard", "sublabel": "Drops poisoned", "stage": 4, "row": 1, "tag": "Citations" }
+  ],
+  "flows": [
+    { "id": "r1", "from": "docs", "to": "chunker", "label": "raw document", "classification": "tenant scoped", "variant": "emphasis", "fromSide": "top", "toSide": "left" },
+    { "id": "r2", "from": "chunker", "to": "embedder", "label": "chunks[]", "classification": "text", "variant": "default", "fromSide": "bottom", "toSide": "top" },
+    { "id": "r3", "from": "embedder", "to": "pg_rls", "label": "vectors + text", "classification": "ActorContext tx", "variant": "emphasis", "fromSide": "right", "toSide": "bottom" },
+    { "id": "r4", "from": "pg_rls", "to": "rrf", "label": "RLS-filtered rows", "classification": "zero-leak", "variant": "security", "route": "straight" },
+    { "id": "r5", "from": "rrf", "to": "guard", "label": "ranked snippets", "classification": "scan injection", "variant": "security", "route": "straight" }
+  ]
+}
