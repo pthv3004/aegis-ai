@@ -105,6 +105,7 @@ docker run --rm --network aegis-ai_default \
 | [docs/SECURITY_AND_COMPLIANCE.md](file:///E:/Projects/aegis-ai/docs/SECURITY_AND_COMPLIANCE.md) | CISO, Compliance | Ánh xạ kiểm soát SOC 2, GDPR, ISO 27001, HIPAA, WORM, SoD, ZDR |
 | [docs/LIMITATIONS_AND_TRADEOFFS.md](file:///E:/Projects/aegis-ai/docs/LIMITATIONS_AND_TRADEOFFS.md) | Architect, Tech Lead | Giới hạn thực tế của hệ thống, đánh đổi kỹ thuật và những gì nằm ngoài phạm vi |
 | [docs/hoc-tu-dau.md](file:///E:/Projects/aegis-ai/docs/hoc-tu-dau.md) | Kỹ sư muốn hiểu sâu | Phân tích bản chất System Design, Concurrency, RLS, WORM, Holdback DLP từ con số 0 |
+| [docs/kien-thuc-nen-tang.md](file:///E:/Projects/aegis-ai/docs/kien-thuc-nen-tang.md) | Người mới tiếp cận dự án | Giải thích 16 kiến thức nền tảng (SSE, NFKC, `FORCE RLS`, HNSW, RRF, Temporal, WORM, HMAC...) bằng tiếng Việt dễ hiểu |
 | [docs/system-design.html](file:///E:/Projects/aegis-ai/docs/system-design.html) | Architect, Reviewer | Bản thiết kế kiến trúc hệ thống trực quan |
 | [docs/dataflow.html](file:///E:/Projects/aegis-ai/docs/dataflow.html) | Tất cả | 4 sơ đồ luồng dữ liệu chuẩn Archify (Gateway DLP, RAG RLS, Tool HITL, Audit) |
 
