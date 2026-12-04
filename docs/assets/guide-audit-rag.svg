@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" font-family="Inter, Segoe UI, sans-serif">
+  <rect width="960" height="360" rx="14" fill="#070b14"/>
+  <text x="28" y="38" fill="#f8fafc" font-size="18" font-weight="700">Compliance Auditor &amp; RAG Admin — Kiểm toán WORM &amp; Thử nghiệm Zero-Leak</text>
+  <text x="28" y="60" fill="#94a3b8" font-size="13">Dành cho Pháp chế / Kiểm toán viên (Compliance Auditor) và Quản trị tri thức nội bộ</text>
+
+  <!-- Left: Audit & Break-Glass -->
+  <rect x="28" y="84" width="440" height="248" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+  <rect x="46" y="102" width="130" height="22" rx="99" fill="#22c55e22" stroke="#22c55e55"/>
+  <text x="58" y="117" fill="#4ade80" font-size="11" font-weight="600">Tab: WORM Audit</text>
+  <text x="46" y="150" fill="#f8fafc" font-size="15" font-weight="700">1. Kiểm tra chuỗi Hash &amp; Break-Glass Unmask</text>
+  <text x="46" y="176" fill="#cbd5e1" font-size="12">• Huy hiệu "WORM Hash Chain: VERIFIED" xác nhận log không bị sửa/xóa.</text>
+  <text x="46" y="196" fill="#cbd5e1" font-size="12">• Prompt sạch (ALLOWED) tự động xóa nội dung (SEC-07 Zero-Content).</text>
+  <text x="46" y="216" fill="#cbd5e1" font-size="12">• Khi điều tra sự cố: bấm [Unmask] và nhập lý do tối thiểu 10 ký tự.</text>
+  <rect x="46" y="236" width="96" height="28" rx="6" fill="#1e293b" stroke="#475569"/><text x="68" y="254" fill="#fff" font-size="12">Unmask</text>
+  <rect x="156" y="236" width="114" height="28" rx="6" fill="#1e293b" stroke="#475569"/><text x="174" y="254" fill="#fff" font-size="12">Export JSON</text>
+  <text x="46" y="294" fill="#fbbf24" font-size="11">✓ Mọi lần Unmask đều tự động ghi ngược vào WORM audit_logs.</text>
+
+  <!-- Right: RAG Simulator -->
+  <rect x="492" y="84" width="440" height="248" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+  <rect x="510" y="102" width="142" height="22" rx="99" fill="#0ea5e922" stroke="#0ea5e955"/>
+  <text x="522" y="117" fill="#38bdf8" font-size="11" font-weight="600">Tab: RAG Simulator</text>
+  <text x="510" y="150" fill="#f8fafc" font-size="15" font-weight="700">2. Giả lập kiểm tra rò rỉ dữ liệu RAG (FORCE RLS)</text>
+  <text x="510" y="176" fill="#cbd5e1" font-size="12">• Bước A: Nạp tài liệu mật (VD: dept=finance, clearance=3) → [Chunk &amp; Ingest].</text>
+  <text x="510" y="196" fill="#cbd5e1" font-size="12">• Bước B: Nhập vai nhân viên phòng khác (dept=engineering, clearance=1).</text>
+  <text x="510" y="216" fill="#cbd5e1" font-size="12">• Bước C: Bấm [Simulate Search] để kiểm chứng kết quả trả về.</text>
+  <rect x="510" y="236" width="140" height="28" rx="6" fill="#0284c7"/><text x="526" y="254" fill="#fff" font-size="12" font-weight="600">Simulate Search</text>
+  <rect x="664" y="236" width="248" height="28" rx="6" fill="#060a12" stroke="#1e293b"/>
+  <text x="676" y="254" fill="#4ade80" font-size="11">Kết quả: [] (0 tài liệu mật bị lộ)</text>
+  <text x="510" y="294" fill="#94a3b8" font-size="11">✓ Khóa ở tầng PostgreSQL RLS, đồng thời lọc chunk chứa Prompt Injection.</text>
+</svg>

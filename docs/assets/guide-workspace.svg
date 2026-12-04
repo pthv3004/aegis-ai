@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" font-family="Inter, Segoe UI, sans-serif">
+  <rect width="960" height="420" rx="14" fill="#070b14"/>
+  <text x="28" y="38" fill="#f8fafc" font-size="18" font-weight="700">End-User AI Workspace — Quy trình 4 bước cho nhân viên (Không cần viết code)</text>
+  <text x="28" y="60" fill="#94a3b8" font-size="13">Mở http://localhost:3000 → Chọn tab "End-User Workspace" ở thanh menu bên trái</text>
+
+  <!-- Step 1 -->
+  <rect x="28" y="85" width="210" height="295" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+  <circle cx="52" cy="113" r="14" fill="#0284c7"/><text x="48" y="118" fill="#fff" font-size="13" font-weight="700">1</text>
+  <text x="74" y="118" fill="#38bdf8" font-size="14" font-weight="700">Kết nối Virtual Key</text>
+  <text x="42" y="148" fill="#cbd5e1" font-size="12">Dán mã key do quản lý cấp</text>
+  <rect x="42" y="162" width="182" height="32" rx="6" fill="#090f1d" stroke="#334155"/>
+  <text x="50" y="182" fill="#7dd3fc" font-size="11">agw_live_9f8a2c...</text>
+  <rect x="42" y="204" width="110" height="30" rx="6" fill="#0284c7"/>
+  <text x="58" y="223" fill="#fff" font-size="12" font-weight="600">Connect Key</text>
+  <text x="42" y="264" fill="#94a3b8" font-size="11">Hệ thống hiển thị ngay:</text>
+  <text x="42" y="284" fill="#e2e8f0" font-size="11">• Phòng ban &amp; Clearance (L1-L3)</text>
+  <text x="42" y="302" fill="#e2e8f0" font-size="11">• Ngân sách USD đã dùng / tổng</text>
+  <text x="42" y="320" fill="#e2e8f0" font-size="11">• Risk Score hiện tại</text>
+
+  <!-- Arrow 1->2 -->
+  <path d="M242 230 L260 230" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Step 2 -->
+  <rect x="262" y="85" width="210" height="295" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+  <circle cx="286" cy="113" r="14" fill="#0284c7"/><text x="282" y="118" fill="#fff" font-size="13" font-weight="700">2</text>
+  <text x="308" y="118" fill="#38bdf8" font-size="14" font-weight="700">Kiểm tra DLP trước</text>
+  <text x="276" y="148" fill="#cbd5e1" font-size="12">Nhập nội dung vào khung prompt</text>
+  <rect x="276" y="162" width="182" height="58" rx="6" fill="#090f1d" stroke="#334155"/>
+  <text x="284" y="182" fill="#cbd5e1" font-size="11">Gửi hợp đồng cho</text>
+  <text x="284" y="198" fill="#fbbf24" font-size="11">alice@acme.com...</text>
+  <rect x="276" y="230" width="130" height="30" rx="6" fill="#1e293b" stroke="#475569"/>
+  <text x="290" y="249" fill="#f8fafc" font-size="12" font-weight="600">DLP Inspect Only</text>
+  <rect x="276" y="274" width="182" height="86" rx="6" fill="#060a12" stroke="#1e293b"/>
+  <text x="284" y="294" fill="#4ade80" font-size="11">redacted: true</text>
+  <text x="284" y="312" fill="#cbd5e1" font-size="11">sanitized: "...[REDACTED_EMAIL]"</text>
+  <text x="284" y="330" fill="#94a3b8" font-size="10">An toàn: chưa gửi ra LLM</text>
+
+  <!-- Arrow 2->3 -->
+  <path d="M476 230 L494 230" stroke="#38bdf8" stroke-width="2"/>
+
+  <!-- Step 3 -->
+  <rect x="496" y="85" width="210" height="295" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+  <circle cx="520" cy="113" r="14" fill="#0284c7"/><text x="516" y="118" fill="#fff" font-size="13" font-weight="700">3</text>
+  <text x="542" y="118" fill="#38bdf8" font-size="14" font-weight="700">Gửi AI &amp; Bật RAG</text>
+  <text x="510" y="148" fill="#cbd5e1" font-size="12">Tùy chọn tìm tài liệu nội bộ</text>
+  <rect x="510" y="162" width="14" height="14" rx="3" fill="#0284c7"/>
+  <text x="532" y="173" fill="#e2e8f0" font-size="11">Enable Permission-Aware RAG</text>
+  <rect x="510" y="190" width="145" height="30" rx="6" fill="#0284c7"/>
+  <text x="524" y="209" fill="#fff" font-size="12" font-weight="600">Send to AI Gateway</text>
+  <rect x="510" y="234" width="182" height="126" rx="6" fill="#060a12" stroke="#1e293b"/>
+  <text x="518" y="254" fill="#38bdf8" font-size="11">Provider: anthropic / ollama</text>
+  <text x="518" y="272" fill="#4ade80" font-size="11">Citations: [Sales Playbook]</text>
+  <text x="518" y="292" fill="#94a3b8" font-size="11">Chỉ đọc tài liệu đúng phòng</text>
+  <text x="518" y="308" fill="#94a3b8" font-size="11">ban &amp; clearance của bạn.</text>
+  <text x="518" y="330" fill="#cbd5e1" font-size="11">Xem lịch sử ở bảng dưới.</text>
+
+  <!-- Arrow 3->4 -->
+  <path d="M710 230 L728 230" stroke="#38bdf8" stroke-width="2"/>
+
+  <!-- Step 4 -->
+  <rect x="730" y="85" width="202" height="295" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+  <circle cx="754" cy="113" r="14" fill="#f59e0b"/><text x="750" y="118" fill="#000" font-size="13" font-weight="700">4</text>
+  <text x="776" y="118" fill="#fbbf24" font-size="14" font-weight="700">Khiếu nại mở khóa</text>
+  <text x="744" y="148" fill="#cbd5e1" font-size="12">Nếu bị chặn nhầm (Quarantined)</text>
+  <rect x="744" y="162" width="174" height="58" rx="6" fill="#090f1d" stroke="#334155"/>
+  <text x="752" y="182" fill="#cbd5e1" font-size="11">Đây là mã test mẫu, không</text>
+  <text x="752" y="198" fill="#cbd5e1" font-size="11">phải key production...</text>
+  <rect x="744" y="230" width="125" height="30" rx="6" fill="#0284c7"/>
+  <text x="760" y="249" fill="#fff" font-size="12" font-weight="600">Submit Appeal</text>
+  <text x="744" y="286" fill="#94a3b8" font-size="11">SecOps Manager xem xét</text>
+  <text x="744" y="304" fill="#94a3b8" font-size="11">trong tab "HITL &amp; Appeals".</text>
+  <text x="744" y="324" fill="#4ade80" font-size="11">Bấm Unblock → Risk = 0.</text>
+</svg>
