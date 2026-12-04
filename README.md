@@ -107,3 +107,29 @@ docker run --rm --network aegis-ai_default \
 | [docs/hoc-tu-dau.md](file:///E:/Projects/aegis-ai/docs/hoc-tu-dau.md) | Kỹ sư muốn hiểu sâu | Phân tích bản chất System Design, Concurrency, RLS, WORM, Holdback DLP từ con số 0 |
 | [docs/system-design.html](file:///E:/Projects/aegis-ai/docs/system-design.html) | Architect, Reviewer | Bản thiết kế kiến trúc hệ thống trực quan |
 | [docs/dataflow.html](file:///E:/Projects/aegis-ai/docs/dataflow.html) | Tất cả | 4 sơ đồ luồng dữ liệu chuẩn Archify (Gateway DLP, RAG RLS, Tool HITL, Audit) |
+
+---
+
+## 6. Architecture Decisions, Trade-offs & CV/Portfolio Summary
+
+### Những quyết định kỹ thuật & Trade-offs cốt lõi
+1. **Tách 4 Plane (`gateway`, `control`, `worker`, `web`) + Redis Pub/Sub L1 Invalidation:**
+   - *Vấn đề:* Gộp chung proxy LLM với các API quản trị nặng (Bulk CSV, Chargeback report) gây nhiễu tài nguyên và tăng blast radius.
+   - *Giải pháp & Trade-off:* Gateway dùng L1 In-Memory Cache (TTL 30s) để đọc policy ở mức micro-giây và nhận `aegis:invalidate` từ Redis Pub/Sub khi Control Plane đổi rule hoặc kích hoạt Kill-Switch. Đổi lại độ phức tạp triển khai nhiều container hơn so với monolith.
+2. **Degraded Local Rate Limit thay vì Fail-Closed khi Redis gián đoạn:**
+   - *Giải pháp & Trade-off:* Khi Redis Lua script lỗi, Gateway tự chuyển sang Local In-Memory Token Bucket (`X-Aegis-RateLimit-Mode: degraded-local`) để giữ hệ thống AI khả dụng cho nhân viên, chấp nhận sai số tạm thời tối đa $N \times \text{RPM}$ trên $N$ node cho đến khi Redis phục hồi.
+3. **SSE 64-Byte Holdback + NFKC/Base64 DLP:**
+   - *Vấn đề thực tế:* Secret từ LLM stream thường bị cắt đôi qua nhiều SSE chunks (`sk-pro` + `j-...`), khiến bộ lọc từng chunk bị lọt; đồng thời kẻ tấn công có thể dùng Fullwidth Unicode hoặc Base64 để né regex.
+   - *Giải pháp & Trade-off:* `StreamInspector` giữ lại 64 byte cuối trước khi flush, ngắt stream với `[TERMINATED_DLP]` ngay khi phát hiện vi phạm (đánh đổi ~1–2 token trễ ở phần đuôi stream).
+4. **PostgreSQL `FORCE ROW LEVEL SECURITY` + `hnsw.iterative_scan = strict_order`:**
+   - *Vấn đề thực tế:* Lọc quyền RAG ở tầng Go dễ rò rỉ nếu thiếu điều kiện; còn HNSW mặc định trên Postgres trả về 0 dòng khi gặp bộ lọc RLS chặt.
+   - *Giải pháp:* Role `aegis_app` không có `BYPASSRLS`, mọi truy vấn RAG chạy trong `WithActorTx` (`SET LOCAL`) kết hợp `hnsw.iterative_scan = strict_order`, ParadeDB BM25 (`@@@`), và bộ lọc Indirect Prompt Injection trước khi trả kết quả.
+5. **WORM Audit (`REVOKE UPDATE, DELETE`) + HMAC Keyring + SEC-07 Zero-Content:**
+   - Ghi log bất biến theo chuỗi HMAC-SHA256 có hỗ trợ xoay vòng khóa (`k1` → `k2`), đồng thời xóa `masked_snippet` trên request sạch (`ALLOWED`, `CACHE_HIT`) để tuân thủ nguyên tắc tối thiểu dữ liệu (GDPR).
+
+### Mẫu mô tả dự án cho CV / Portfolio (System Design Style)
+> **AegisAI — Enterprise Zero-Trust AI Control Plane** *(Go, PostgreSQL/ParadeDB + pgvector, Redis, Temporal, React/TypeScript, Docker)*
+> - **Architecture:** Designed a 4-plane decoupled AI governance platform separating the hot-path LLM proxy (`gateway :8090`) from RBAC governance (`control :8091`), durable HITL workflows (`worker`), and Nginx-backed React SPA (`web :3000`), achieving instant cluster-wide policy/kill-switch sync via L1 cache + Redis Pub/Sub invalidation.
+> - **Security & RAG Isolation:** Enforced database-level multi-tenant and clearance isolation using PostgreSQL `FORCE ROW LEVEL SECURITY` with `hnsw.iterative_scan = strict_order` + ParadeDB BM25 hybrid RRF search, plus an Indirect Prompt Injection guard filtering poisoned chunks.
+> - **Resilience & Streaming DLP:** Built a Unicode-NFKC/Base64-aware DLP engine and a 64-byte SSE holdback stream inspector (`[TERMINATED_DLP]`), Residency/ZDR-aware circuit-breaker provider routing (OpenAI, Anthropic, Gemini, Ollama), and Redis-to-local degraded token-bucket rate limiting.
+> - **Compliance & Verification:** Implemented WORM `audit_logs` (`REVOKE UPDATE, DELETE`) with rotatable HMAC-SHA256 hash chaining, SEC-07 zero-content clean logging, Separation-of-Duties Temporal HITL approvals (`reviewer != actor`), and verified all core invariants with 16 automated integration/E2E tests.
