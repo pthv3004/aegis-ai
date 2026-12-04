@@ -89,3 +89,17 @@ curl -X POST http://localhost:8090/v1/inspect \
    - **Download Chargeback CSV:** Tải bảng tổng hợp token & chi phí USD theo từng key/model/tenant để hạch toán chi phí AI cuối tháng.
 6. **RAG Simulator (`RAG Simulator`):**
    - Cho phép nạp thử tài liệu mật (ví dụ phòng `finance`, clearance `3`), sau đó giả lập tìm kiếm dưới danh nghĩa nhân viên phòng khác (ví dụ `engineering`, clearance `1`) để chứng minh PostgreSQL `FORCE RLS` trả về `[]` (0 tài liệu rò rỉ) trước khi đưa vào vận hành thật.
+
+---
+
+## Phần C: Tra cứu nhanh mã lỗi & Trạng thái thường gặp
+
+| Mã HTTP / Tín hiệu | Ý nghĩa | Cách xử lý |
+| :--- | :--- | :--- |
+| `401 missing_api_key` / `invalid_api_key` | Thiếu header `Authorization: Bearer agw_...` hoặc key đã bị thu hồi | Kiểm tra lại Virtual Key hoặc liên hệ SecOps/Dept Manager |
+| `402 budget_exceeded` | Key đã tiêu hết `monthly_budget_usd` | Xin nâng hạn mức ngân sách tại mục IAM & FinOps |
+| `403 secops_policy_violation` | Prompt chứa secret/injection bị rule `BLOCK` chặn | Xóa bí mật hoặc thử trước với `POST /v1/inspect`; nếu chặn nhầm hãy gửi **Appeal** |
+| `403 residency_policy_violation` | Không có provider nào thỏa mãn `allowed_regions` + `require_zdr` | Bật Ollama local hoặc nới cấu hình vùng được phép |
+| `403 sod_violation` / `forbidden_role` | Vi phạm Separation of Duties hoặc sai vai trò RBAC | Nhờ một SecOps Manager khác duyệt lệnh (người gửi không được tự duyệt) |
+| `429 rate_limited` | Vượt ngưỡng `rpm_limit` của key | Chờ theo header `Retry-After: 60` |
+| `data: [TERMINATED_DLP]` | Output stream từ LLM chứa secret và bị 64-byte Holdback ngắt | Kiểm tra `audit_logs` (`OUTPUT_DLP_BLOCKED`) để xác định nguồn rò rỉ |

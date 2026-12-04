@@ -92,3 +92,29 @@ Kẻ xấu có thể chèn câu lệnh ẩn vào một file PDF/Wiki nội bộ:
 2. **HMAC-SHA256 Hash Chain + Keyring Rotation (`internal/audit/chain.go`):** Mỗi dòng audit tính `row_hash = HMAC(key_id, prev_hash | trace_id | action | masked_snippet | ...)`. Khi xoay vòng khóa từ `k1` sang `k2`, các dòng cũ vẫn verify được bằng `k1` nhờ cột `hmac_key_id`, không bị đứt chuỗi.
 3. **SEC-07 Zero-Content:** Với request hợp lệ (`ALLOWED`, `CACHE_HIT`), `audit.Append` xóa sạch `masked_snippet` trước khi lưu DB, chỉ giữ metadata (ai gọi, model nào, bao nhiêu token, chi phí bao nhiêu) để bảo vệ quyền riêng tư nhân viên.
 4. **Temporal HITL + SoD (`internal/tools/firewall.go`, `internal/admin/control.go`):** Các tool rủi ro cao tạo Temporal workflow bền vững (sống sót qua restart server, timeout 72h). Khi SecOps duyệt, Control Plane bắt buộc `reviewer != actor_name` để chống tự biên tự diễn.
+
+---
+
+## Chương 6: Hành trình trọn vẹn 1 Request & Bảng tổng hợp Trade-offs
+
+### 1. Đường đi của một Request từ đầu đến cuối
+```text
+Client (OpenAI SDK) ──► Nginx (:3000) ──► cmd/gateway (:8090)
+  1. Auth Virtual Key (SHA-256) + Kiểm tra Budget & Model Allowlist
+  2. Rate Limit: Redis Lua Sliding Window (lỗi Redis → Local Token Bucket + header degraded-local)
+  3. Input DLP: NFKC → Base64/URL decode → Regex/Luhn (BLOCK → 403 + Risk Score +15)
+  4. Nếu use_rag=true: Embedder (384-dim) → WithActorTx (FORCE RLS + HNSW strict_order + BM25) → Injection Guard
+  5. Router: Lọc theo AllowedRegions & RequireZDR → Circuit Breaker → OpenAI/Anthropic/Gemini/Ollama
+  6. Output Guard: Nếu SSE stream → 64-byte Holdback (lộ secret → [TERMINATED_DLP])
+  7. Audit: Pseudonymize + SEC-07 Zero-Content + HMAC Keyring (k1/k2) → WORM audit_logs
+```
+
+### 2. Bảng tổng hợp Trade-offs (Câu hỏi phỏng vấn System Design)
+
+| Quyết định thiết kế | Phương án thay thế | Tại sao chọn & Đánh đổi chấp nhận |
+| :--- | :--- | :--- |
+| Tách 4 Plane (`gateway`, `control`, `worker`, `web`) | Monolith 1 binary | Cô lập latency & blast radius; đổi lại cần orchestration nhiều service + Redis Pub/Sub đồng bộ L1 cache |
+| PostgreSQL `FORCE RLS` (`WithActorTx`) | Lọc `WHERE tenant_id = ?` ở Go | Chống rò rỉ kể cả khi code Go viết thiếu điều kiện; đổi lại mọi query RAG phải mở transaction `SET LOCAL` |
+| Redis + Local Token Bucket fallback | Fail-closed khi Redis sập | Giữ dịch vụ AI khả dụng; đổi lại có thể sai số tối đa $N \times \text{RPM}$ giữa $N$ node khi Redis đứt kết nối |
+| SSE 64-Byte Holdback | Scan từng chunk độc lập | Chặn được secret bị cắt đôi qua 2–3 chunk; đổi lại trễ thêm ~1–2 token ở đuôi stream |
+| NFKC + Base64 + Regex DLP | Gọi model ML NER bên ngoài | Độ trễ < 1ms tất định, không cần GPU; đổi lại không bắt được PII viết bằng văn xuôi tự do |

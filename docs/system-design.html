@@ -25,51 +25,67 @@
     <h1>AegisAI — Enterprise System Design &amp; Architecture</h1>
     <p class="sub">Zero-Trust AI Control Plane decoupling hot-path inference traffic from governance, durable HITL workflows, and compliance auditing.</p>
 
+    <h2>1. Problem Statement &amp; System Constraints</h2>
+    <p>Enterprises adopting LLMs across multiple departments (Engineering, Sales, Finance, HR) and autonomous AI Agents face four systemic risks: (1) credential/PII leakage via prompts or obfuscation, (2) cross-department data leakage in RAG retrieval, (3) unapproved high-risk tool executions by agents, and (4) mutable or privacy-violating audit logs.</p>
     <div class="callout">
-      <strong>Core Architectural Principle:</strong> Never mix high-throughput LLM proxy traffic with heavy administrative reports, bulk CSV imports, or long-running human approvals in the same process or failure domain.
+      <strong>Design Constraints:</strong> Sub-millisecond pre-flight DLP overhead on hot paths; zero cross-tenant/clearance data leaks enforced at the database engine (not just Go code); high availability even during Redis partitions; and immutable tamper-evident auditability without retaining clean employee prompts.
     </div>
 
-    <h2>1. Four-Plane Decoupled Topology</h2>
+    <h2>2. Four-Plane Decoupled Topology &amp; Component Roles</h2>
     <div class="grid">
       <div class="card">
-        <h3>1. Data Plane (<code>cmd/gateway :8090</code>)</h3>
-        <p>Stateless hot-path proxy handling <code>/v1/chat/completions</code> (JSON + SSE), <code>/v1/inspect</code>, <code>/v1/tools/execute</code>, <code>/readyz</code>, and <code>/metrics</code>. Uses L1 in-memory cache invalidated via Redis Pub/Sub <code>aegis:invalidate</code>.</p>
+        <h3>Data Plane (<code>cmd/gateway :8090</code>)</h3>
+        <p><strong>Role:</strong> Stateless hot-path proxy for <code>/v1/chat/completions</code>, <code>/v1/inspect</code>, <code>/v1/tools/execute</code>. Isolates inference latency from admin workloads; scales horizontally independently.</p>
       </div>
       <div class="card">
-        <h3>2. Control Plane (<code>cmd/control :8091</code>)</h3>
-        <p>Governs 4-role JWT RBAC, Separation of Duties HITL decisions, Break-Glass unmasking, Bulk CSV key import, Department Kill-Switch, FinOps Chargeback CSV, RAG RLS Simulator, and <code>/workspace/api/*</code>.</p>
+        <h3>Control Plane (<code>cmd/control :8091</code>)</h3>
+        <p><strong>Role:</strong> Governance APIs (4-role JWT RBAC, SoD approvals, Break-Glass unmask, Bulk CSV, Dept Kill-Switch, Chargeback CSV, <code>/workspace/api/*</code>). Broadcasts invalidations via Redis Pub/Sub.</p>
       </div>
       <div class="card">
-        <h3>3. Worker Plane (<code>cmd/worker</code>)</h3>
-        <p>Executes durable Temporal workflows (<code>ToolApprovalWorkflow</code> with 72h timeout) and subscribes to Redis <code>aegis:alerts</code> to fan out webhook notifications.</p>
+        <h3>Worker Plane (<code>cmd/worker</code>)</h3>
+        <p><strong>Role:</strong> Runs durable Temporal workflows (<code>ToolApprovalWorkflow</code>, 72h timeout) so multi-hour human approvals survive restarts without holding HTTP connections, plus <code>aegis:alerts</code> webhook delivery.</p>
       </div>
       <div class="card">
-        <h3>4. Presentation Plane (<code>web :3000</code>)</h3>
-        <p>React + TypeScript + Vite SPA served by Nginx, routing <code>/v1/*</code> (with SSE buffering disabled) to Gateway and <code>/api/*</code> + <code>/workspace/api/*</code> to Control Plane.</p>
+        <h3>Presentation Plane (<code>web :3000</code>)</h3>
+        <p><strong>Role:</strong> React + TypeScript SPA served by Nginx, routing <code>/v1/*</code> (with <code>proxy_buffering off</code> for SSE) to Gateway and <code>/api/*</code> + <code>/workspace/api/*</code> to Control Plane.</p>
       </div>
     </div>
 
-    <h2>2. Request Lifecycle &amp; Defense-in-Depth Stages</h2>
     <table>
-      <thead><tr><th>Stage</th><th>Component</th><th>Failure / Attack Prevented</th></tr></thead>
+      <thead><tr><th>Infrastructure Component</th><th>Specific Problem Solved (Beyond "Database/Cache")</th></tr></thead>
       <tbody>
-        <tr><td>1. Auth &amp; Quota</td><td>SHA-256 Virtual Key + Redis Lua / Local Token Bucket</td><td>Raw vendor key exposure; runaway agent spend; Redis partition outage (falls back to <code>degraded-local</code>)</td></tr>
-        <tr><td>2. Input DLP</td><td>NFKC + Base64/URL decode + Luhn + Regex</td><td>Unicode homoglyph &amp; Base64 secret smuggling before prompt leaves VPC</td></tr>
-        <tr><td>3. RAG Retrieval</td><td>ParadeDB BM25 + HNSW <code>strict_order</code> + <code>FORCE RLS</code></td><td>Cross-tenant / cross-clearance data leaks; sparse recall collapse; poisoned KB chunks</td></tr>
-        <tr><td>4. Provider Routing</td><td>Residency/ZDR filter + per-provider Circuit Breaker</td><td>Accidental failover of EU/ZDR traffic to non-compliant regions</td></tr>
-        <tr><td>5. Output Guard</td><td>64-byte SSE Holdback (<code>StreamInspector</code>)</td><td>Secrets split across SSE chunks leaking to client before detection</td></tr>
-        <tr><td>6. Immutable Audit</td><td>WORM <code>audit_logs</code> + HMAC Keyring + SEC-07</td><td>DBA/attacker log tampering; accidental retention of clean employee prompts</td></tr>
+        <tr><td><strong>PostgreSQL + ParadeDB + pgvector</strong></td><td>Enforces <code>FORCE ROW LEVEL SECURITY</code> via non-superuser <code>aegis_app</code>; fuses BM25 (<code>@@@</code>) + HNSW <code>strict_order</code> via RRF; enforces WORM <code>audit_logs</code> (<code>REVOKE UPDATE, DELETE</code>).</td></tr>
+        <tr><td><strong>Redis 7</strong></td><td>Executes atomic Lua sliding-window RPM limiting; caches responses; broadcasts <code>aegis:invalidate</code> Pub/Sub events to clear Gateway L1 caches (30s TTL) instantly across nodes.</td></tr>
+        <tr><td><strong>Temporal</strong></td><td>Persists HITL tool approval state durably across restarts/crashes and wakes workflows cleanly upon SoD-verified human signals.</td></tr>
       </tbody>
     </table>
 
-    <h2>3. Interactive Dataflow Diagrams</h2>
-    <p>All 4 core flows are modeled and validated (9/9 Archify checks) in <a href="./dataflow.html">docs/dataflow.html</a>:</p>
-    <ul>
-      <li><strong>Flow 1:</strong> AI Gateway, DLP &amp; SSE Holdback (<code>flow-gateway-dlp.svg</code>)</li>
-      <li><strong>Flow 2:</strong> Permission-Aware Neural RAG &amp; Injection Guard (<code>flow-permission-rag.svg</code>)</li>
-      <li><strong>Flow 3:</strong> Tool Firewall &amp; Temporal Durable HITL (<code>flow-tool-hitl.svg</code>)</li>
-      <li><strong>Flow 4:</strong> WORM Audit Chain, SEC-07 Privacy &amp; Break-Glass (<code>flow-audit-privacy.svg</code>)</li>
-    </ul>
+    <h2>3. Request Lifecycle &amp; Defense-in-Depth</h2>
+    <table>
+      <thead><tr><th>Stage</th><th>Mechanism</th><th>Failure / Attack Prevented</th></tr></thead>
+      <tbody>
+        <tr><td>1. Auth &amp; Quota</td><td>SHA-256 Virtual Key + Redis Lua / Local Token Bucket</td><td>Raw vendor key exposure; runaway spend; Redis outage (falls back to <code>degraded-local</code>)</td></tr>
+        <tr><td>2. Input DLP</td><td>NFKC + Base64/URL decode + Luhn + Regex (256KB cap)</td><td>Unicode fullwidth &amp; Base64 secret smuggling before prompt leaves VPC</td></tr>
+        <tr><td>3. RAG Retrieval</td><td>800c/120c Chunker + 384-dim L2 Embedder + <code>FORCE RLS</code> + Injection Guard</td><td>Cross-tenant leaks; sparse HNSW recall collapse; poisoned KB chunks</td></tr>
+        <tr><td>4. Provider Routing</td><td>Residency/ZDR filter + per-provider Circuit Breaker (3 failures → 15s open)</td><td>Accidental failover of EU/ZDR traffic to non-compliant regions</td></tr>
+        <tr><td>5. Output Guard</td><td>64-byte SSE Holdback (<code>StreamInspector</code>)</td><td>Secrets split across SSE chunks leaking to client before detection</td></tr>
+        <tr><td>6. Immutable Audit</td><td>WORM <code>audit_logs</code> + HMAC Keyring (<code>k1</code>/<code>k2</code>) + SEC-07</td><td>DBA/attacker log tampering; retention of clean employee prompts</td></tr>
+      </tbody>
+    </table>
+
+    <h2>4. Engineering Trade-offs &amp; Verification Evidence</h2>
+    <table>
+      <thead><tr><th>Decision</th><th>Trade-off Accepted</th><th>Verified Evidence</th></tr></thead>
+      <tbody>
+        <tr><td>Redis + Local Token Bucket Fallback</td><td>Up to $N \times \text{RPM}$ temporary drift across $N$ replicas during Redis partition</td><td><code>TestPhase1_RateLimitDegradedFallbackAndL1Cache</code> (PASS)</td></tr>
+        <tr><td>64-Byte SSE Holdback Window</td><td>~1–2 tokens of tail buffering latency to catch split secrets</td><td><code>TestPhase2_Gateway_SSEStreaming_HoldbackDLP_And_Inspect</code> (PASS)</td></tr>
+        <tr><td>Deterministic NFKC/Regex DLP</td><td>Sub-millisecond deterministic checks; lower recall on unstructured prose PII vs ML NER</td><td><code>TestPhase1_DLP_Base64_NFKC_And_SSEHoldback</code> (PASS)</td></tr>
+        <tr><td>Overall Suite &amp; Diagrams</td><td>Full integration run against live Postgres, Redis, and Temporal containers</td><td><strong>16/16 Go tests PASS</strong> (1.422s); <strong>4/4 Archify SVGs</strong> (9/9 checks)</td></tr>
+      </tbody>
+    </table>
+
+    <h2>5. Interactive Dataflow Diagrams</h2>
+    <p>All 4 core flows are modeled and validated in <a href="./dataflow.html">docs/dataflow.html</a> (<code>flow-gateway-dlp.svg</code>, <code>flow-permission-rag.svg</code>, <code>flow-tool-hitl.svg</code>, <code>flow-audit-privacy.svg</code>).</p>
   </div>
 </body>
 </html>
